@@ -686,41 +686,43 @@ const ProductManagementPage: React.FC = () => {
                                 }))}
                               />
                             ) : field.type === 'multi-select' ? (
-                              <div className="flex flex-wrap gap-2">
-                                {(field.options || []).map((option: string) => {
-                                  const selected = (categorySpecificData[key] || []).includes(option);
-                                  return (
-                                    <button
-                                      key={option}
-                                      type="button"
-                                      onClick={() => {
-                                        const current = categorySpecificData[key] || [];
-                                        const next = selected
-                                          ? current.filter((value: string) => value !== option)
-                                          : [...current, option];
-                                        setCategorySpecificData({ ...categorySpecificData, [key]: next });
-                                      }}
-                                      className={`px-3 py-2 rounded-full text-sm font-medium border-2 ${
-                                        selected
-                                          ? 'bg-blue-500 text-white border-blue-500'
-                                          : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200'
-                                      }`}
-                                    >
-                                      {option}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              {key === 'sizes' && (
-                                <VariantStockFields
-                                  categorySpecificData={categorySpecificData}
-                                  stock={formData.stock}
-                                  onChange={({ categorySpecificData: nextData, stock }) => {
-                                    setCategorySpecificData(nextData);
-                                    setFormData({ ...formData, stock });
-                                  }}
-                                />
-                              )}
+                              <>
+                                <div className="flex flex-wrap gap-2">
+                                  {(field.options || []).map((option: string) => {
+                                    const selected = (categorySpecificData[key] || []).includes(option);
+                                    return (
+                                      <button
+                                        key={option}
+                                        type="button"
+                                        onClick={() => {
+                                          const current = categorySpecificData[key] || [];
+                                          const next = selected
+                                            ? current.filter((value: string) => value !== option)
+                                            : [...current, option];
+                                          setCategorySpecificData({ ...categorySpecificData, [key]: next });
+                                        }}
+                                        className={`px-3 py-2 rounded-full text-sm font-medium border-2 ${
+                                          selected
+                                            ? 'bg-blue-500 text-white border-blue-500'
+                                            : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200'
+                                        }`}
+                                      >
+                                        {option}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                {key === 'sizes' && (
+                                  <VariantStockFields
+                                    categorySpecificData={categorySpecificData}
+                                    stock={formData.stock}
+                                    onChange={({ categorySpecificData: nextData, stock }) => {
+                                      setCategorySpecificData(nextData);
+                                      setFormData({ ...formData, stock });
+                                    }}
+                                  />
+                                )}
+                              </>
                             ) : (
                               <input
                                 id={`category-${key}`}
