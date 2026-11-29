@@ -23,3 +23,16 @@ alter table public.support_tickets add column if not exists resolution_code text
 
 alter table public.delivery_partners add column if not exists last_lat numeric;
 alter table public.delivery_partners add column if not exists last_lng numeric;
+
+alter table public.delivery_jobs add column if not exists job_kind text default 'delivery';
+
+create table if not exists public.coupon_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  code text not null,
+  user_id text,
+  order_id text,
+  order_group_id text,
+  created_at timestamptz default now()
+);
+create index if not exists coupon_redemptions_code_idx on public.coupon_redemptions (code);
+create index if not exists coupon_redemptions_user_idx on public.coupon_redemptions (user_id, code);

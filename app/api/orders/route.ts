@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser, isAdminEmail, resolveAccountKeys } from '@/lib/server/request-user';
 import { redactOrderForActor } from '@/lib/server/order-access';
+import { recordCouponRedemption } from '@/lib/server/coupon-usage';
 import { adjustProductStock, logOrderEvent } from '@/lib/server/order-side-effects';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin-server';
 
@@ -100,6 +101,12 @@ export async function POST(request: NextRequest) {
       source: 'checkout',
       toStatus: String(body.order.status || 'placed'),
       reason: String(body.order.payment_method || 'razorpay'),
+    });
+    await recordCouponRedemption({
+      code: body.order.coupon_code ? String(body.order.coupon_code) : '',
+      userId: user.id,
+      orderId: data.id,
+      orderGroupId: body.order.order_group_id ? String(body.order.order_group_id) : null,
     });
     return NextResponse.json({ id: data.id });
   } catch (error) {

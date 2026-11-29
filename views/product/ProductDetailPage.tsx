@@ -361,7 +361,8 @@ const ProductDetailPage: React.FC = () => {
       sellerName: product.sellerName,
       category: product.category,
       size: selectedSize || undefined,
-      color: selectedColor || undefined
+      color: selectedColor || undefined,
+      stock: selectedStock,
     });
   };
 
@@ -693,7 +694,7 @@ const ProductDetailPage: React.FC = () => {
                 <div className="flex flex-wrap gap-3">
                   {sizeOptions.map((size: string) => {
                     const stock = availableStockFor(product, size);
-                    const soldOut = readVariants(product).length > 0 && stock <= 0;
+                    const soldOut = stock <= 0;
                     return (
                       <button
                         key={size}

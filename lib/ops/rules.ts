@@ -51,10 +51,11 @@ export type CouponResult = {
   error?: string;
 };
 
-export function applyCoupon(amount: number, code?: string | null): CouponResult {
-  const normalized = (code || '').trim().toUpperCase();
-  if (!normalized) return { amount, discount: 0, code: '' };
-  const coupon = COUPONS[normalized];
+export function applyCouponDefinition(
+  amount: number,
+  coupon: CouponConfig & { code: string }
+): CouponResult {
+  const code = coupon.code.trim().toUpperCase();
   if (!coupon || coupon.active === false) {
     return { amount, discount: 0, code: '', error: 'This coupon code is invalid.' };
   }
@@ -77,8 +78,8 @@ export function applyCoupon(amount: number, code?: string | null): CouponResult 
 
   const raw =
     coupon.type === 'fixed'
-      ? coupon.value
-      : Math.round((amount * coupon.value) / 100);
+      ? Number(coupon.value || 0)
+      : Math.round((amount * Number(coupon.value || 0)) / 100);
   const discount = Math.max(
     0,
     Math.min(amount, coupon.maxDiscount != null ? Math.min(raw, coupon.maxDiscount) : raw)
@@ -86,7 +87,15 @@ export function applyCoupon(amount: number, code?: string | null): CouponResult 
   if (discount <= 0) {
     return { amount, discount: 0, code: '', error: 'This coupon cannot be applied.' };
   }
-  return { amount: Math.max(0, amount - discount), discount, code: normalized };
+  return { amount: Math.max(0, amount - discount), discount, code };
+}
+
+export function applyCoupon(amount: number, code?: string | null): CouponResult {
+  const normalized = (code || '').trim().toUpperCase();
+  if (!normalized) return { amount, discount: 0, code: '' };
+  const coupon = COUPONS[normalized];
+  if (!coupon) return { amount, discount: 0, code: '', error: 'This coupon code is invalid.' };
+  return applyCouponDefinition(amount, { ...coupon, code: normalized });
 }
 
 export function isOutsideDeliveryRadius(distanceKm?: number | null) {

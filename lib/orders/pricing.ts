@@ -6,9 +6,19 @@ import {
 } from '@/lib/ops/rules';
 
 export type PricedLine = {
+  productId?: string;
+  category?: string;
+  sellerId?: string;
   price: number;
   originalPrice?: number;
   quantity: number;
+};
+
+export type FeeConfig = {
+  deliveryFee: number;
+  paymentFeeRate: number;
+  freeShippingEnabled?: boolean;
+  freeShippingThreshold?: number;
 };
 
 export type CheckoutQuote = {
@@ -40,9 +50,13 @@ export function isOnlinePayment(method?: string | null) {
   return !/cod|cash/i.test(method || 'razorpay');
 }
 
-export function paymentFeeOn(amount: number, paymentMethod?: string | null) {
+export function paymentFeeOn(
+  amount: number,
+  paymentMethod?: string | null,
+  rate = PAYMENT_FEE_RATE
+) {
   if (!isOnlinePayment(paymentMethod) || amount <= 0) return 0;
-  return Math.round(amount * PAYMENT_FEE_RATE);
+  return Math.round(amount * rate);
 }
 
 export function quoteCheckout(params: {
@@ -50,11 +64,26 @@ export function quoteCheckout(params: {
   couponCode?: string | null;
   paymentMethod?: string | null;
   shippingUnits?: number;
+  fees?: FeeConfig;
+  couponResult?: CouponResult;
 }): CheckoutQuote {
   const { subtotal, merchandise, itemDiscount } = linesTotals(params.lines);
-  const coupon: CouponResult = applyCoupon(merchandise, params.couponCode);
-  const shipping = Math.max(0, Math.round(Number(params.shippingUnits ?? 1))) * DELIVERY_FEE;
-  const paymentFee = paymentFeeOn(coupon.amount, params.paymentMethod);
+  const coupon: CouponResult = params.couponResult || applyCoupon(merchandise, params.couponCode);
+  const unit = params.fees?.deliveryFee ?? DELIVERY_FEE;
+  const units = Math.max(0, Math.round(Number(params.shippingUnits ?? 1)));
+  let shipping = units * unit;
+  if (
+    params.fees?.freeShippingEnabled &&
+    Number(params.fees.freeShippingThreshold || 0) > 0 &&
+    coupon.amount >= Number(params.fees.freeShippingThreshold)
+  ) {
+    shipping = 0;
+  }
+  const paymentFee = paymentFeeOn(
+    coupon.amount,
+    params.paymentMethod,
+    params.fees?.paymentFeeRate ?? PAYMENT_FEE_RATE
+  );
   return {
     subtotal,
     itemDiscount,
@@ -72,7 +101,8 @@ export function quoteCheckout(params: {
 export function quoteGroupedCart<T extends PricedLine>(
   groups: Record<string, T[]>,
   couponCode?: string | null,
-  paymentMethod?: string | null
+  paymentMethod?: string | null,
+  options?: { fees?: FeeConfig; couponResult?: CouponResult }
 ): { combined: CheckoutQuote; bySeller: Record<string, CheckoutQuote> } {
   const sellerIds = Object.keys(groups);
   const combined = quoteCheckout({
@@ -80,6 +110,8 @@ export function quoteGroupedCart<T extends PricedLine>(
     couponCode,
     paymentMethod,
     shippingUnits: sellerIds.length,
+    fees: options?.fees,
+    couponResult: options?.couponResult,
   });
 
   let remainingCoupon = combined.couponDiscount;
@@ -100,7 +132,7 @@ export function quoteGroupedCart<T extends PricedLine>(
         ? Math.round(combined.paymentFee * (afterCoupon / (combined.merchandise - combined.couponDiscount)))
         : 0;
     remainingFee -= paymentFee;
-    const shipping = DELIVERY_FEE;
+    const shipping = combined.shipping > 0 ? (options?.fees?.deliveryFee ?? DELIVERY_FEE) : 0;
     bySeller[sellerId] = {
       subtotal,
       itemDiscount,

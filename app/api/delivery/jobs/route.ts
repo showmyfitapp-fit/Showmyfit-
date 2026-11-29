@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
       .from('delivery_jobs')
       .select('*')
       .order('created_at', { ascending: false });
-    if (orderId) query = query.eq('order_id', orderId).limit(1);
+    if (orderId) query = query.eq('order_id', orderId);
 
     const { data, error } = await query;
     if (error) throw error;

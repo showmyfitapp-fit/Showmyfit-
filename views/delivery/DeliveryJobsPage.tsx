@@ -34,6 +34,7 @@ import {
 import { fetchOrderById, updateOrderStatus } from '@/lib/orders/store';
 import { subscribeTable } from '@/lib/realtime/subscribe';
 import type { OrderItem, OrderRecord } from '@/lib/orders/types';
+import OrderTimeline from '@/components/orders/OrderTimeline';
 
 function readFocusOrderId(pathId?: string) {
   if (typeof window === 'undefined') return pathId || null;
@@ -118,6 +119,7 @@ function JobOrderDetail({
             {order.etaMinutes != null ? `~${order.etaMinutes} min` : ''}
           </p>
         )}
+        {order && <OrderTimeline order={order} />}
       </div>
 
       <div className="p-5 space-y-4 text-sm">
@@ -251,20 +253,32 @@ function JobOrderDetail({
 
         {job?.status === 'picked_up' && (
           <div className="space-y-2">
-            <p className="text-xs text-gray-500">Enter the customer delivery OTP</p>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              placeholder="Customer OTP"
-              value={dropValue}
-              onChange={(e) => onDropChange(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg"
-            />
-            <Button onClick={onDrop}>
-              <CheckCircle className="w-4 h-4 mr-2" />
-              Complete delivery
-            </Button>
+            {job.jobKind === 'return_pickup' ? (
+              <>
+                <p className="text-xs text-gray-500">Return the item to the store, then mark received.</p>
+                <Button onClick={onDrop}>
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  Item received at store
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-gray-500">Enter the customer delivery OTP</p>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Customer OTP"
+                  value={dropValue}
+                  onChange={(e) => onDropChange(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-lg"
+                />
+                <Button onClick={onDrop}>
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  Complete delivery
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -641,6 +655,9 @@ const DeliveryJobsPage: React.FC = () => {
                 <div className="p-5 border-b flex justify-between gap-3">
                   <div>
                     <p className="font-black text-lg">{job.orderNumber}</p>
+                    {job.jobKind === 'return_pickup' && (
+                      <p className="text-xs font-bold uppercase text-amber-700">Return pickup</p>
+                    )}
                     <p className="text-sm text-gray-600">{job.sellerName}</p>
                     <p className="text-sm font-bold text-gray-900 mt-1">₹{Number(job.total || 0).toLocaleString()}</p>
                   </div>

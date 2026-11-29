@@ -5,11 +5,11 @@ import { apiRequest } from '@/lib/api/browser';
 import type { OrderRecord, OrderStatus } from '@/lib/orders/types';
 
 const STAGES: { label: string; statuses: OrderStatus[] }[] = [
-  { label: 'Order placed', statuses: ['placed', 'payment_confirmed'] },
-  { label: 'Confirmed', statuses: ['accepted'] },
+  { label: 'Order placed', statuses: ['placed'] },
+  { label: 'Confirmed', statuses: ['payment_confirmed', 'accepted'] },
   { label: 'Preparing / Packing', statuses: ['preparing'] },
   { label: 'Ready for pickup', statuses: ['packed', 'ready_for_pickup'] },
-  { label: 'Picked up', statuses: ['rider_assigned', 'picked_up'] },
+  { label: 'Picked up by delivery partner', statuses: ['rider_assigned', 'picked_up'] },
   { label: 'On the way', statuses: ['out_for_delivery'] },
   { label: 'Delivered', statuses: ['delivered'] },
 ];
@@ -53,6 +53,13 @@ function stageIndex(status: OrderStatus) {
   return -1;
 }
 
+function isStageDone(status: OrderStatus, index: number, current: number) {
+  if (current > index) return true;
+  if (current === index && status === 'delivered') return true;
+  if (index === 2 && current > 2) return true;
+  return false;
+}
+
 export default function OrderTimeline({ order }: { order: OrderRecord }) {
   const [events, setEvents] = useState<OrderEvent[]>([]);
 
@@ -70,16 +77,23 @@ export default function OrderTimeline({ order }: { order: OrderRecord }) {
     <div className="mt-3">
       <ol className="space-y-2">
         {STAGES.map((stage, index) => {
-          const done = current > index || (current === index && order.status === 'delivered');
+          const done = isStageDone(order.status, index, current);
           const active = current === index && order.status !== 'delivered';
           const time =
             eventTime(events, stage.statuses) ||
             (done || active ? fallbackTime(order, stage.statuses) : null);
           return (
-            <li key={stage.label} className="flex items-start gap-3">
+            <li key={stage.label} className="flex items-start gap-3 relative">
+              {index < STAGES.length - 1 && (
+                <span
+                  className={`absolute left-[5px] top-3 w-0.5 h-6 transition-all duration-500 ${
+                    done || active ? 'bg-purple-400' : 'bg-gray-200'
+                  }`}
+                />
+              )}
               <span
-                className={`mt-0.5 h-3 w-3 rounded-full shrink-0 transition-all duration-500 ${
-                  done ? 'bg-green-500 scale-110' : active ? 'bg-purple-600 animate-pulse scale-125' : 'bg-gray-200'
+                className={`mt-0.5 h-3 w-3 rounded-full shrink-0 transition-all duration-700 ${
+                  done ? 'bg-green-500 scale-110' : active ? 'bg-purple-600 scale-125 shadow-[0_0_0_4px_rgba(147,51,234,0.25)]' : 'bg-gray-200'
                 }`}
               />
               <div className="min-w-0">

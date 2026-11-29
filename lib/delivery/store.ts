@@ -37,6 +37,7 @@ function mapJob(row: Record<string, any>): DeliveryJob {
     deliveryPartnerId: row.delivery_partner_id ? String(row.delivery_partner_id) : null,
     deliveryPartnerName: row.delivery_partner_name ? String(row.delivery_partner_name) : null,
     status: row.status || 'available',
+    jobKind: row.job_kind ? String(row.job_kind) : 'delivery',
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
   };
@@ -98,7 +99,10 @@ export async function createPickupJob(order: OrderRecord): Promise<string> {
   const { jobs } = await apiRequest<{ jobs: Record<string, any>[] }>(
     `/api/delivery/jobs?orderId=${order.id}`
   );
-  if (jobs?.[0]?.pickup_otp) return String(jobs[0].pickup_otp);
+  const existing = (jobs || []).find(
+    (job) => job.pickup_otp && String(job.job_kind || 'delivery') !== 'return_pickup'
+  );
+  if (existing?.pickup_otp) return String(existing.pickup_otp);
 
   const pickupOtp = generatePickupOtp();
   const job = jobFromOrder(order, pickupOtp);
@@ -181,7 +185,7 @@ export async function acceptDeliveryJob(
   );
   if (!accepted) throw new Error('This pickup was already accepted by another rider');
 
-  if (job.orderId) {
+  if (job.orderId && job.jobKind !== 'return_pickup') {
     await updateOrderFields(job.orderId, {
       deliveryPartnerId: partnerId,
       deliveryPartnerName: partnerName,
@@ -206,7 +210,7 @@ export async function verifyPickupOtp(jobId: string, enteredOtp: string): Promis
     }),
   });
 
-  if (job.orderId) {
+  if (job.orderId && job.jobKind !== 'return_pickup') {
     await updateOrderFields(job.orderId, {
       pickupVerified: true,
       pickupVerifiedAt: new Date(),
@@ -230,6 +234,21 @@ export async function completeDeliveryJob(
     `/api/delivery/jobs/${jobId}`
   );
   if (!row?.order_id) return false;
+  const job = mapJob(row);
+  if (job.jobKind === 'return_pickup') {
+    await apiRequest(`/api/delivery/jobs/${jobId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        fields: {
+          status: 'delivered',
+          ...(proof?.photoUrl ? { pod_photo_url: proof.photoUrl } : {}),
+          ...(proof?.lat != null ? { pod_lat: proof.lat } : {}),
+          ...(proof?.lng != null ? { pod_lng: proof.lng } : {}),
+        },
+      }),
+    });
+    return true;
+  }
   const ok = await verifyDeliveryOtp(String(row.order_id), customerOtp);
   if (!ok) return false;
   await apiRequest(`/api/delivery/jobs/${jobId}`, {

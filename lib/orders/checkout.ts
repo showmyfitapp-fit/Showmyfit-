@@ -7,6 +7,11 @@ import {
   type SellerShopInfo,
 } from './helpers';
 import { quoteGroupedCart } from './pricing';
+import {
+  applyConfiguredCoupon,
+  DEFAULT_CHECKOUT_CONFIG,
+  type CheckoutConfig,
+} from '@/lib/ops/checkout-config';
 import { requestOrderAlert } from './alerts';
 import { createOrder } from './store';
 import type { PaymentStatus } from './types';
@@ -41,7 +46,26 @@ export async function createOrdersFromCart(params: {
   const orderGroupId = `grp_${Date.now()}`;
   const groups = groupCartBySeller(params.cartItems);
   const createdOrders: Array<{ id: string; orderNumber: string; sellerId: string }> = [];
-  const { bySeller } = quoteGroupedCart(groups, params.couponCode, params.paymentMethod);
+  let checkoutOptions: { fees: CheckoutConfig; couponResult?: ReturnType<typeof applyConfiguredCoupon> } = {
+    fees: DEFAULT_CHECKOUT_CONFIG,
+  };
+  try {
+    const config = await apiRequest<CheckoutConfig>('/api/checkout/config');
+    const lines = params.cartItems.map((item) => ({
+      productId: item.id,
+      category: item.category,
+      sellerId: item.sellerId,
+      price: item.price,
+      quantity: item.quantity,
+    }));
+    checkoutOptions = {
+      fees: config,
+      couponResult: applyConfiguredCoupon(config, lines, params.couponCode),
+    };
+  } catch {
+    checkoutOptions = { fees: DEFAULT_CHECKOUT_CONFIG };
+  }
+  const { bySeller } = quoteGroupedCart(groups, params.couponCode, params.paymentMethod, checkoutOptions);
 
   for (const [sellerId, items] of Object.entries(groups)) {
     if (sellerId === 'unknown') continue;

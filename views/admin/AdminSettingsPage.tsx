@@ -41,6 +41,16 @@ interface AdminSettings {
   commissionRate: number;
   shippingCost: number;
   freeShippingThreshold: number;
+  freeShippingEnabled: boolean;
+  paymentFeeRate: number;
+  returnWindowDays: number;
+  returnExcludedCategories: string;
+  refundSlaHours: number;
+  restockOnlyIfPassed: boolean;
+  pickupOwner: string;
+  inspectionOwner: string;
+  restockOwner: string;
+  couponsJson: string;
   taxRate: number;
   updatedAt: Date;
 }
@@ -66,6 +76,20 @@ const AdminSettingsPage: React.FC = () => {
     commissionRate: 5,
     shippingCost: 50,
     freeShippingThreshold: 500,
+    freeShippingEnabled: false,
+    paymentFeeRate: 2.5,
+    returnWindowDays: 7,
+    returnExcludedCategories: '',
+    refundSlaHours: 72,
+    restockOnlyIfPassed: true,
+    pickupOwner: 'delivery',
+    inspectionOwner: 'admin',
+    restockOwner: 'seller',
+    couponsJson: JSON.stringify(
+      [{ code: 'LAUNCH10', type: 'percent', value: 10, label: '10% launch offer', active: true, fundedBy: 'platform' }],
+      null,
+      2
+    ),
     taxRate: 18,
     updatedAt: new Date()
   });
@@ -83,6 +107,12 @@ const AdminSettingsPage: React.FC = () => {
         setSettings((prev) => ({
           ...prev,
           ...existing,
+          couponsJson: existing.coupons
+            ? JSON.stringify(existing.coupons, null, 2)
+            : prev.couponsJson,
+          returnExcludedCategories: Array.isArray(existing.returnExcludedCategories)
+            ? existing.returnExcludedCategories.join(', ')
+            : existing.returnExcludedCategories || prev.returnExcludedCategories,
           id: 'adminSettings',
           updatedAt: existing.updatedAt
             ? new Date(existing.updatedAt)
@@ -107,6 +137,20 @@ const AdminSettingsPage: React.FC = () => {
           commissionRate: 5,
           shippingCost: 50,
           freeShippingThreshold: 500,
+          freeShippingEnabled: false,
+          paymentFeeRate: 2.5,
+          returnWindowDays: 7,
+          returnExcludedCategories: '',
+          refundSlaHours: 72,
+          restockOnlyIfPassed: true,
+          pickupOwner: 'delivery',
+          inspectionOwner: 'admin',
+          restockOwner: 'seller',
+          couponsJson: JSON.stringify(
+            [{ code: 'LAUNCH10', type: 'percent', value: 10, label: '10% launch offer', active: true, fundedBy: 'platform' }],
+            null,
+            2
+          ),
           taxRate: 18,
           updatedAt: new Date(),
           id: 'adminSettings',
@@ -170,8 +214,20 @@ const AdminSettingsPage: React.FC = () => {
         return;
       }
 
+      let coupons = [];
+      try {
+        coupons = JSON.parse(settings.couponsJson || '[]');
+        if (!Array.isArray(coupons)) throw new Error('Coupons must be a JSON array');
+      } catch {
+        setMessage('Coupon JSON is invalid. Use an array of coupon objects.');
+        setIsSuccess(false);
+        setSaving(false);
+        return;
+      }
       const settingsData = {
         ...settings,
+        coupons,
+        returnExcludedCategories: settings.returnExcludedCategories,
         id: 'adminSettings',
         updatedAt: new Date(),
       };
@@ -499,6 +555,107 @@ const AdminSettingsPage: React.FC = () => {
                     onChange={(e) => handleInputChange('freeShippingThreshold', parseInt(e.target.value))}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
                   />
+                  <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+                    <input
+                      type="checkbox"
+                      checked={settings.freeShippingEnabled}
+                      onChange={(e) => handleInputChange('freeShippingEnabled', e.target.checked)}
+                    />
+                    Enable free delivery above this amount
+                  </label>
+                </div>
+                <div>
+                  <label htmlFor="paymentFeeRate" className="block text-sm font-medium text-gray-700 mb-2">
+                    Payment gateway fee (%)
+                  </label>
+                  <input
+                    id="paymentFeeRate"
+                    type="number"
+                    step="0.1"
+                    value={settings.paymentFeeRate}
+                    onChange={(e) => handleInputChange('paymentFeeRate', parseFloat(e.target.value))}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Charged on item total after discounts. Default 2.5%.</p>
+                </div>
+                <div>
+                  <label htmlFor="returnWindowDays" className="block text-sm font-medium text-gray-700 mb-2">
+                    Return window (days)
+                  </label>
+                  <input
+                    id="returnWindowDays"
+                    type="number"
+                    value={settings.returnWindowDays}
+                    onChange={(e) => handleInputChange('returnWindowDays', parseInt(e.target.value))}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="returnExcludedCategories" className="block text-sm font-medium text-gray-700 mb-2">
+                    Non-returnable categories
+                  </label>
+                  <input
+                    id="returnExcludedCategories"
+                    value={settings.returnExcludedCategories}
+                    onChange={(e) => handleInputChange('returnExcludedCategories', e.target.value)}
+                    placeholder="innerwear, jewellery"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="refundSlaHours" className="block text-sm font-medium text-gray-700 mb-2">
+                    Refund SLA (hours)
+                  </label>
+                  <input
+                    id="refundSlaHours"
+                    type="number"
+                    value={settings.refundSlaHours}
+                    onChange={(e) => handleInputChange('refundSlaHours', parseInt(e.target.value))}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Return operations</label>
+                  <p className="text-xs text-gray-500 mb-2">
+                    Pickup: {settings.pickupOwner} · Inspection: {settings.inspectionOwner} · Restock: {settings.restockOwner}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['pickupOwner', 'inspectionOwner', 'restockOwner'] as const).map((field) => (
+                      <select
+                        key={field}
+                        value={settings[field]}
+                        onChange={(e) => handleInputChange(field, e.target.value)}
+                        className="px-2 py-2 border rounded-lg text-sm"
+                      >
+                        <option value="delivery">Delivery</option>
+                        <option value="seller">Seller</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    ))}
+                  </div>
+                  <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+                    <input
+                      type="checkbox"
+                      checked={settings.restockOnlyIfPassed}
+                      onChange={(e) => handleInputChange('restockOnlyIfPassed', e.target.checked)}
+                    />
+                    Restock only after inspection passes
+                  </label>
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="couponsJson" className="block text-sm font-medium text-gray-700 mb-2">
+                    Coupons (JSON)
+                  </label>
+                  <textarea
+                    id="couponsJson"
+                    rows={8}
+                    value={settings.couponsJson}
+                    onChange={(e) => handleInputChange('couponsJson', e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg font-mono text-xs"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Fields: code, type (percent|fixed), value, active, minCart, maxDiscount, maxUses, perCustomerLimit, productIds, categories, sellerIds, fundedBy (platform|seller), startsAt, expiresAt.
+                  </p>
                 </div>
                 <div>
                   <label htmlFor="taxRate" className="block text-sm font-medium text-gray-700 mb-2">

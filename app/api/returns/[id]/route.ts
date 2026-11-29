@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getCheckoutConfig } from '@/lib/ops/checkout-config';
 import { getRequestUser, isAdminEmail } from '@/lib/server/request-user';
 import { applyVariantStockChange } from '@/lib/products/variants';
+import { startOrderRefund } from '@/lib/server/refunds';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin-server';
 
 export const dynamic = 'force-dynamic';
@@ -80,13 +82,77 @@ export async function PATCH(
           updated_at: new Date().toISOString(),
         })
         .eq('id', current.order_id);
+      if (!exchanged) {
+        try {
+          await startOrderRefund({
+            orderId: current.order_id,
+            actorId: user.id,
+            reason: 'return_refund',
+          });
+        } catch (refundError) {
+          console.warn('return refund start skipped:', refundError);
+        }
+      }
+    }
+    if (body.status === 'approved' && current.order_id) {
+      const policy = await getCheckoutConfig();
+      const { data: order } = await admin.from('orders').select('*').eq('id', current.order_id).maybeSingle();
+      if (order) {
+        const pickupOtp = String(Math.floor(100000 + Math.random() * 900000));
+        const job = {
+          order_id: order.id,
+          order_number: order.order_number,
+          seller_id: order.seller_id,
+          seller_name: order.seller_name,
+          store_phone: order.store_phone || null,
+          pick_address: order.customer_address || 'Customer address',
+          pick_location: order.customer_location || null,
+          drop_address: order.store_address || 'Store',
+          drop_location: order.store_location || null,
+          customer_name: order.customer_name,
+          customer_phone: order.customer_phone,
+          items: order.items,
+          total: 0,
+          pickup_otp: pickupOtp,
+          pickup_verified: false,
+          status: 'available',
+          job_kind: 'return_pickup',
+        };
+        const inserted = await admin.from('delivery_jobs').insert(job);
+        if (inserted.error) {
+          const { job_kind: _kind, ...withoutKind } = job;
+          await admin.from('delivery_jobs').insert(withoutKind);
+        }
+        if (order.seller_id) {
+          await admin.from('notifications').insert({
+            user_id: order.seller_id,
+            type: 'return_approved',
+            title: 'Return approved — pickup scheduled',
+            message: `Pickup by ${policy.pickupOwner}. Inspect: ${policy.inspectionOwner}. Restock: ${policy.restockOwner}. OTP ${pickupOtp}.`,
+            order_id: order.id,
+            order_number: order.order_number,
+          });
+        }
+        await admin
+          .from('return_requests')
+          .update({
+            status: 'pickup_scheduled',
+            customer_message: `Pickup is scheduled. Share OTP ${pickupOtp} with the delivery partner.`,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', id);
+      }
     }
     if (current.user_id) {
+      const policy = await getCheckoutConfig();
       await admin.from('notifications').insert({
         user_id: current.user_id,
         type: 'return_update',
         title: 'Return update',
-        message: `Return for ${current.order_number} is now ${body.status}.`,
+        message:
+          body.status === 'completed'
+            ? `Return for ${current.order_number} is completed. Refund via original payment method, typically within ${policy.refundSlaHours} hours after confirmation.`
+            : `Return for ${current.order_number} is now ${body.status}.`,
         order_id: current.order_id,
         order_number: current.order_number,
       });
@@ -98,8 +164,11 @@ export async function PATCH(
           .select('id, stock, stock_returned, category_specific_data')
           .eq('id', current.product_id)
           .maybeSingle();
-        if (product) {
-          const qty = Math.max(1, Number(current.quantity || 1));
+        const policy = await getCheckoutConfig();
+        const outcome = String(body.inspectionOutcome || current.inspection_outcome || 'passed').toLowerCase();
+        const passed = !/fail|damage|reject|no/.test(outcome);
+        if (product && (!policy.restockOnlyIfPassed || passed)) {
+          const qty = Math.max(1, Number(current.quantity || current.answers?.quantity || 1));
           const next = applyVariantStockChange(
             {
               stock: Number(product.stock || 0),

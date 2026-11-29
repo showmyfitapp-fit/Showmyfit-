@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser, isAdminEmail, resolveAccountKeys } from '@/lib/server/request-user';
+import { getCheckoutConfig } from '@/lib/ops/checkout-config';
 import { availableStockFor } from '@/lib/products/variants';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin-server';
 
 export const dynamic = 'force-dynamic';
-
-const RETURN_WINDOW_DAYS = 7;
 
 export async function GET(request: NextRequest) {
   try {
@@ -69,6 +68,7 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = getSupabaseAdminClient();
+    const policy = await getCheckoutConfig();
     const { data: order } = await admin.from('orders').select('*').eq('id', body.orderId).maybeSingle();
     if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     if (order.status !== 'delivered') {
@@ -85,20 +85,24 @@ export async function POST(request: NextRequest) {
     if (body.productId) {
       const { data: product } = await admin
         .from('products')
-        .select('id, category_specific_data')
+        .select('id, category, category_specific_data')
         .eq('id', body.productId)
         .maybeSingle();
       const flags = (product?.category_specific_data || {}) as Record<string, unknown>;
       if (flags.returnable === false || flags.nonReturnable === true) {
         return NextResponse.json({ error: 'This product cannot be returned' }, { status: 400 });
       }
+      const category = String(product?.category || '');
+      if (category && policy.returnExcludedCategories.includes(category)) {
+        return NextResponse.json({ error: 'This product category cannot be returned' }, { status: 400 });
+      }
     }
 
     const deliveredAt = order.delivered_at ? new Date(order.delivered_at) : null;
     if (deliveredAt) {
       const elapsed = Date.now() - deliveredAt.getTime();
-      if (elapsed > RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000) {
-        return NextResponse.json({ error: `Return window is ${RETURN_WINDOW_DAYS} days` }, { status: 400 });
+      if (elapsed > policy.returnWindowDays * 24 * 60 * 60 * 1000) {
+        return NextResponse.json({ error: `Return window is ${policy.returnWindowDays} days` }, { status: 400 });
       }
     }
 

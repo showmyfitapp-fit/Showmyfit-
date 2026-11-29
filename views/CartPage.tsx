@@ -30,6 +30,11 @@ import {
   quoteGroupedCart,
 } from '@/lib/orders';
 import { isOutsideDeliveryRadius } from '@/lib/ops/rules';
+import {
+  applyConfiguredCoupon,
+  DEFAULT_CHECKOUT_CONFIG,
+  type CheckoutConfig,
+} from '@/lib/ops/checkout-config';
 import { apiRequest } from '@/lib/api/browser';
 
 const CartPage: React.FC = () => {
@@ -61,11 +66,15 @@ const CartPage: React.FC = () => {
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [couponError, setCouponError] = useState('');
   const [couponBusy, setCouponBusy] = useState(false);
+  const [checkoutConfig, setCheckoutConfig] = useState<CheckoutConfig>(DEFAULT_CHECKOUT_CONFIG);
   const promptedLocationRef = useRef(false);
 
   useEffect(() => {
     setIsLoaded(true);
     if (userData?.phone) setCustomerPhone(userData.phone);
+    apiRequest<CheckoutConfig>('/api/checkout/config')
+      .then(setCheckoutConfig)
+      .catch(() => setCheckoutConfig(DEFAULT_CHECKOUT_CONFIG));
   }, [userData?.phone]);
 
   useEffect(() => {
@@ -125,7 +134,18 @@ const CartPage: React.FC = () => {
   }, [cartItems, customerLocation]);
 
   const groups = groupCartBySeller(cartItems);
-  const { combined: quote } = quoteGroupedCart(groups, appliedCoupon, paymentMethod);
+  const couponLines = cartItems.map((item) => ({
+    productId: item.id,
+    category: item.category,
+    sellerId: item.sellerId,
+    price: item.price,
+    quantity: item.quantity,
+  }));
+  const couponResult = applyConfiguredCoupon(checkoutConfig, couponLines, appliedCoupon);
+  const { combined: quote } = quoteGroupedCart(groups, appliedCoupon, paymentMethod, {
+    fees: checkoutConfig,
+    couponResult,
+  });
   const subtotal = quote.subtotal;
   const discount = quote.itemDiscount;
   const total = quote.total;
@@ -135,7 +155,7 @@ const CartPage: React.FC = () => {
     let cancelled = false;
     apiRequest<{ code: string }>('/api/coupons/validate', {
       method: 'POST',
-      body: JSON.stringify({ code: appliedCoupon, amount: quote.merchandise }),
+        body: JSON.stringify({ code: appliedCoupon, amount: quote.merchandise, items: couponLines }),
     }).catch((error) => {
       if (cancelled) return;
       setAppliedCoupon('');
@@ -760,7 +780,9 @@ const CartPage: React.FC = () => {
                     <span className="text-gray-900 font-bold">₹{quote.shipping.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-600 font-medium">Payment processing fee (2.5%)</span>
+                    <span className="text-gray-600 font-medium">
+                      Payment processing fee ({(checkoutConfig.paymentFeeRate * 100).toFixed(1)}%)
+                    </span>
                     <span className="text-gray-900 font-bold">
                       {paymentMethod === 'cod' ? '₹0' : `₹${quote.paymentFee.toLocaleString()}`}
                     </span>
@@ -800,7 +822,11 @@ const CartPage: React.FC = () => {
                               '/api/coupons/validate',
                               {
                                 method: 'POST',
-                                body: JSON.stringify({ code, amount: quote.merchandise }),
+                                body: JSON.stringify({
+                                  code,
+                                  amount: quote.merchandise,
+                                  items: couponLines,
+                                }),
                               }
                             );
                             setAppliedCoupon(result.code);

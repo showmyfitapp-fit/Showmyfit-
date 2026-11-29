@@ -36,20 +36,33 @@ export async function POST(request: NextRequest) {
     });
 
     const admin = getSupabaseAdminClient();
-    let orders: Array<{ id: string }> = [];
+    let orders: Array<{ id: string; status?: string }> = [];
     if (paymentId) {
-      const byPayment = await admin.from('orders').select('id').eq('payment_id', paymentId);
+      const byPayment = await admin.from('orders').select('id, status').eq('payment_id', paymentId);
       orders = byPayment.data || [];
     }
     if (!orders.length && razorpayOrderId) {
-      const byRzp = await admin.from('orders').select('id').eq('razorpay_order_id', razorpayOrderId);
+      const byRzp = await admin.from('orders').select('id, status').eq('razorpay_order_id', razorpayOrderId);
       orders = byRzp.data || [];
     }
-    const paymentStatus =
-      eventType.includes('failed') ? 'failed' : eventType.includes('refund') ? 'refunded' : 'paid';
 
     for (const order of orders || []) {
-      await safeUpdateOrder(order.id, { payment_status: paymentStatus });
+      if (eventType.includes('refund.processed') || eventType === 'refund.processed') {
+        await safeUpdateOrder(order.id, {
+          payment_status: 'refunded',
+          refund_status: 'completed',
+          refunded_at: new Date().toISOString(),
+          ...(order.status === 'returned' ? { status: 'refunded' } : {}),
+        });
+      } else if (eventType.includes('refund.failed')) {
+        await safeUpdateOrder(order.id, { refund_status: 'failed' });
+      } else if (eventType.includes('refund')) {
+        await safeUpdateOrder(order.id, { refund_status: 'processing' });
+      } else if (eventType.includes('failed')) {
+        await safeUpdateOrder(order.id, { payment_status: 'failed' });
+      } else if (eventType.includes('captured') || eventType.includes('paid')) {
+        await safeUpdateOrder(order.id, { payment_status: 'paid' });
+      }
     }
 
     return NextResponse.json({ ok: true, matched: orders?.length || 0 });

@@ -163,10 +163,12 @@ const CustomerOrdersPage: React.FC = () => {
                           </p>
                           {row.customer_message && <p className="text-amber-800">{row.customer_message}</p>}
                           {row.rejection_reason && <p className="text-red-700">{row.rejection_reason}</p>}
-                          {order.refundAmount != null && (
+                          {(order.refundAmount != null || order.paymentStatus === 'refunded') && (
                             <p>
-                              Refund ₹{Number(order.refundAmount).toLocaleString()} via original payment method
-                              {order.paymentStatus === 'refunded' ? ' · completed' : ' · processing'}
+                              Refund ₹{Number(order.refundAmount || order.total).toLocaleString()} via original payment method
+                              {order.paymentStatus === 'refunded'
+                                ? ' · completed'
+                                : ' · processing until the payment provider confirms'}
                             </p>
                           )}
                         </div>

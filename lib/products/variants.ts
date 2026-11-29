@@ -110,7 +110,10 @@ export function applyVariantStockChange(
     return { stock, variants, categorySpecificData: data };
   }
 
-  const key = size && variants.some((row) => row.size === size) ? size : variants[0]?.size;
+  if (!size || !variants.some((row) => row.size === size)) {
+    throw new Error('One or more items are out of stock');
+  }
+  const key = size;
   const next = variants.map((row) =>
     row.size === key ? { ...row, stock: Math.max(0, Number(row.stock || 0) + delta) } : row
   );

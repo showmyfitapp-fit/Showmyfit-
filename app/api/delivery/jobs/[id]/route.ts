@@ -48,8 +48,18 @@ export async function PATCH(
       .eq('id', id);
     if (body.matchStatus) query = query.eq('status', body.matchStatus);
 
-    const { data, error } = await query.select('id').maybeSingle();
+    const { data, error } = await query.select('*').maybeSingle();
     if (error) throw error;
+    const status = String(body.fields.status || '');
+    const isReturn = String(data?.job_kind || '') === 'return_pickup';
+    if (data?.order_id && isReturn && status) {
+      const returnStatus = status === 'delivered' ? 'item_received' : 'pickup_scheduled';
+      await getSupabaseAdminClient()
+        .from('return_requests')
+        .update({ status: returnStatus, updated_at: new Date().toISOString() })
+        .eq('order_id', data.order_id)
+        .in('status', ['approved', 'pickup_scheduled']);
+    }
     return NextResponse.json({ job: data });
   } catch (error) {
     return NextResponse.json(

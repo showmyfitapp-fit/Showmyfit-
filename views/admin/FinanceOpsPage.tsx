@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/lib/api/browser';
 import { cancelOrder, fetchAllOrders, type OrderRecord } from '@/lib/orders';
 import Button from '@/components/ui/Button';
+import OrderTimeline from '@/components/orders/OrderTimeline';
 
 type Tab = 'payments' | 'cancellations' | 'returns' | 'tickets' | 'history';
 
@@ -114,6 +115,7 @@ export default function FinanceOpsPage({ initialTab = 'payments' }: { initialTab
                   {order.codCollected ? ' · COD collected' : ''}
                   {order.paymentId ? ` · ${order.paymentId}` : ''}
                 </p>
+                <OrderTimeline order={order} />
               </div>
               <div className="flex flex-col gap-1">
                 {order.paymentStatus === 'paid' && (

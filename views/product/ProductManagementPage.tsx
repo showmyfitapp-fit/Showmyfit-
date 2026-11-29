@@ -19,6 +19,8 @@ import ProductCategoryPicker from '@/components/seller/ProductCategoryPicker';
 import SelectDropdown from '@/components/ui/SelectDropdown';
 import { useCategories } from '@/hooks/useCategories';
 import { getCategorySpecificFields } from '@/lib/categories/categoryFields';
+import VariantStockFields from '@/components/seller/VariantStockFields';
+import { listProductSizes, variantStockTotal, variantsForSizes } from '@/lib/products/variants';
 import { buildProductSeoFields } from '@/utils/productSeo';
 
 interface Product {
@@ -139,10 +141,18 @@ const ProductManagementPage: React.FC = () => {
         productId: editingProduct?.id,
       });
 
+      const sizeNames = listProductSizes(categorySpecificData);
+      const variants = sizeNames.length
+        ? variantsForSizes(sizeNames, categorySpecificData.variants || [], formData.stock)
+        : [];
       const productData = {
         ...formData,
         ...seoFields,
-        categorySpecificData: categorySpecificData,
+        stock: variants.length ? variantStockTotal(variants) : formData.stock,
+        categorySpecificData: {
+          ...categorySpecificData,
+          ...(variants.length ? { variants } : {}),
+        },
         updatedAt: new Date()
       };
 
@@ -701,6 +711,16 @@ const ProductManagementPage: React.FC = () => {
                                   );
                                 })}
                               </div>
+                              {key === 'sizes' && (
+                                <VariantStockFields
+                                  categorySpecificData={categorySpecificData}
+                                  stock={formData.stock}
+                                  onChange={({ categorySpecificData: nextData, stock }) => {
+                                    setCategorySpecificData(nextData);
+                                    setFormData({ ...formData, stock });
+                                  }}
+                                />
+                              )}
                             ) : (
                               <input
                                 id={`category-${key}`}

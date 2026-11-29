@@ -27,6 +27,7 @@ export interface DeliveryJob {
   deliveryPartnerId?: string | null;
   deliveryPartnerName?: string | null;
   status: DeliveryJobStatus;
+  jobKind?: string | null;
   createdAt?: Date | null;
   updatedAt?: Date | null;
 }

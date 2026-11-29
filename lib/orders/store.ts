@@ -102,6 +102,7 @@ function toOrderInsert(order: Omit<OrderRecord, 'id'>) {
     shipping: order.shipping,
     tax: order.tax || 0,
     fees: order.fees || 0,
+    coupon_code: order.couponCode || null,
     total: order.total,
     distance_km: order.distanceKm ?? null,
     eta_minutes: order.etaMinutes ?? null,

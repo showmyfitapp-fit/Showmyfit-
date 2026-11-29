@@ -67,6 +67,7 @@ import {
   variantStockTotal,
   variantsForSizes,
 } from '@/lib/products/variants';
+import VariantStockFields from '@/components/seller/VariantStockFields';
 
 interface Product {
   id?: string;
@@ -2489,79 +2490,15 @@ const SellerProfilePage: React.FC<SellerProfilePageProps> = ({ currentUser, user
                                           placeholder="Enter custom sizes separated by commas (e.g., Free Size, One Size, etc.)"
                                         />
                                       )}
-                                      {key === 'sizes' && listProductSizes(categorySpecificData).length > 0 && (
-                                        <div className="mt-4 space-y-2">
-                                          <p className="text-sm font-semibold text-gray-800">Quantity, price, and SKU per size</p>
-                                          {variantsForSizes(
-                                            listProductSizes(categorySpecificData),
-                                            categorySpecificData.variants || [],
-                                            formData.stock
-                                          ).map((row) => (
-                                            <div key={row.size} className="grid grid-cols-4 gap-2 items-center">
-                                              <span className="text-sm font-bold">{row.size}</span>
-                                              <input
-                                                type="number"
-                                                min={0}
-                                                value={row.stock}
-                                                onChange={(event) => {
-                                                  const next = variantsForSizes(
-                                                    listProductSizes(categorySpecificData),
-                                                    categorySpecificData.variants || [],
-                                                    formData.stock
-                                                  ).map((entry) =>
-                                                    entry.size === row.size
-                                                      ? { ...entry, stock: Math.max(0, Number(event.target.value) || 0) }
-                                                      : entry
-                                                  );
-                                                  setCategorySpecificData({ ...categorySpecificData, variants: next });
-                                                  setFormData({ ...formData, stock: variantStockTotal(next) });
-                                                }}
-                                                className="px-2 py-2 border rounded-lg text-sm"
-                                                placeholder="Qty"
-                                              />
-                                              <input
-                                                type="number"
-                                                min={0}
-                                                value={row.price ?? ''}
-                                                onChange={(event) => {
-                                                  const value = event.target.value;
-                                                  const next = variantsForSizes(
-                                                    listProductSizes(categorySpecificData),
-                                                    categorySpecificData.variants || [],
-                                                    formData.stock
-                                                  ).map((entry) =>
-                                                    entry.size === row.size
-                                                      ? { ...entry, price: value === '' ? null : Number(value) }
-                                                      : entry
-                                                  );
-                                                  setCategorySpecificData({ ...categorySpecificData, variants: next });
-                                                }}
-                                                className="px-2 py-2 border rounded-lg text-sm"
-                                                placeholder="Price"
-                                              />
-                                              <input
-                                                value={row.sku || ''}
-                                                onChange={(event) => {
-                                                  const next = variantsForSizes(
-                                                    listProductSizes(categorySpecificData),
-                                                    categorySpecificData.variants || [],
-                                                    formData.stock
-                                                  ).map((entry) =>
-                                                    entry.size === row.size
-                                                      ? { ...entry, sku: event.target.value }
-                                                      : entry
-                                                  );
-                                                  setCategorySpecificData({ ...categorySpecificData, variants: next });
-                                                }}
-                                                className="px-2 py-2 border rounded-lg text-sm"
-                                                placeholder="SKU"
-                                              />
-                                            </div>
-                                          ))}
-                                          <p className="text-xs text-gray-500">
-                                            Leave price blank to use the product price. Total stock is the sum of size quantities.
-                                          </p>
-                                        </div>
+                                      {key === 'sizes' && (
+                                        <VariantStockFields
+                                          categorySpecificData={categorySpecificData}
+                                          stock={formData.stock}
+                                          onChange={({ categorySpecificData: nextData, stock }) => {
+                                            setCategorySpecificData(nextData);
+                                            setFormData({ ...formData, stock });
+                                          }}
+                                        />
                                       )}
                                     </div>
                                   ) : currentField.type === 'multi-text' ? (

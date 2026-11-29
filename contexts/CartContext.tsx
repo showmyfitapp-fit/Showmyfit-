@@ -14,6 +14,7 @@ export interface CartItem {
   sellerName?: string;
   addedAt: Date;
   category?: string;
+  stock?: number;
 }
 
 export interface LastAddedProduct {
@@ -182,7 +183,11 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     }
 
     setCartItems((prevItems) =>
-      prevItems.map((item) => (sameLine(item, id, size, color) ? { ...item, quantity } : item))
+      prevItems.map((item) => {
+        if (!sameLine(item, id, size, color)) return item;
+        const max = item.stock != null ? item.stock : quantity;
+        return { ...item, quantity: Math.min(quantity, Math.max(1, max)) };
+      })
     );
   };
 
