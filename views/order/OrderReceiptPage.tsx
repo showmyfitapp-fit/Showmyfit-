@@ -4,13 +4,21 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { fetchOrderById, type OrderRecord } from '@/lib/orders';
 import { sellerPayout } from '@/lib/ops/rules';
+import { syncNativeOrderTracking } from '@/lib/native/live-tracking';
 
 export default function OrderReceiptPage() {
   const params = useParams<{ id: string }>();
   const [order, setOrder] = useState<OrderRecord | null>(null);
 
   useEffect(() => {
-    if (params.id) fetchOrderById(params.id).then(setOrder).catch(console.error);
+    if (params.id) {
+      fetchOrderById(params.id)
+        .then((next) => {
+          setOrder(next);
+          if (next) syncNativeOrderTracking(next, 'user');
+        })
+        .catch(console.error);
+    }
   }, [params.id]);
 
   if (!order) return <div className="p-8">Loading receipt…</div>;

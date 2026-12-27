@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Navbar from './Navbar';
 import { useCart } from '@/contexts/CartContext';
 import OrderAlertHost from '@/components/notifications/OrderAlertHost';
+import NativeLiveTrackingHost from '@/components/native/NativeLiveTrackingHost';
 
 // Bottom Navigation Component - Mobile Only
 const BottomNavigation = () => {
@@ -115,6 +116,7 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     <div className="min-h-screen bg-[#FDFCFB] font-sans">
       {!hideTopNavbar && <Navbar />}
       <OrderAlertHost />
+      <NativeLiveTrackingHost />
       <div className={`pt-0 ${hideBottomNav ? 'pb-0 md:pb-4' : 'pb-20 md:pb-4'}`}>
         {children}
       </div>

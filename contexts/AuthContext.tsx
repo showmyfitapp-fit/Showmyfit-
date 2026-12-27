@@ -23,6 +23,11 @@ import {
   type UserData,
 } from '@/lib/auth';
 import { restoreSession } from '@/lib/auth/session-client';
+import {
+  clearNativeTracking,
+  isNativeApp,
+  resolveAndSetNativeRole,
+} from '@/lib/native/live-tracking';
 
 interface AuthContextType {
   currentUser: AppUser | null;
@@ -70,6 +75,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const loadUser = useCallback(async (authUser: any | null) => {
     if (!authUser) {
+      clearNativeTracking();
       setCurrentUser(null);
       setUserData(null);
       setLoading(false);
@@ -80,10 +86,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const profile = await getUserData(authUser.id, authUser.email || undefined);
       setUserData(profile);
       setCurrentUser(toAppUser(authUser, profile));
+      if (isNativeApp()) void resolveAndSetNativeRole(profile?.role);
     } catch (error) {
       console.error('Failed to load Supabase profile:', error);
       setUserData(null);
       setCurrentUser(toAppUser(authUser));
+      if (isNativeApp()) void resolveAndSetNativeRole('user');
     } finally {
       setLoading(false);
     }
@@ -126,6 +134,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const signOut = async () => {
     const { clearSessionLocation } = await import('@/lib/location/selection');
     clearSessionLocation();
+    clearNativeTracking();
     await signOutUser();
     await loadUser(null);
   };

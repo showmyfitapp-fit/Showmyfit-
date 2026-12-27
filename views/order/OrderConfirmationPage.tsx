@@ -1,14 +1,25 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { fetchCustomerOrders } from '@/lib/orders';
+import { isNativeApp, syncNativeCustomerTracking } from '@/lib/native/live-tracking';
 
 const OrderConfirmationPage: React.FC = () => {
   const params = useSearchParams();
+  const { currentUser } = useAuth();
   const numbers = (params.get('n') || '').split(',').filter(Boolean);
   const method = params.get('pay') || 'online';
+
+  useEffect(() => {
+    if (!currentUser?.uid || !isNativeApp()) return;
+    fetchCustomerOrders(currentUser.uid)
+      .then(syncNativeCustomerTracking)
+      .catch(() => undefined);
+  }, [currentUser?.uid]);
 
   return (
     <div className="min-h-screen bg-[#FDFCFB] flex items-center justify-center px-4">

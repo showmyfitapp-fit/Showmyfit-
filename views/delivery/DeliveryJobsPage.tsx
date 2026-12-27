@@ -32,6 +32,11 @@ import {
   type DeliveryJob,
 } from '@/lib/delivery';
 import { fetchOrderById, updateOrderStatus } from '@/lib/orders/store';
+import {
+  resolveAndSetNativeRole,
+  syncNativePartnerJob,
+  syncNativePartnerTracking,
+} from '@/lib/native/live-tracking';
 import { subscribeTable } from '@/lib/realtime/subscribe';
 import type { OrderItem, OrderRecord } from '@/lib/orders/types';
 import OrderTimeline from '@/components/orders/OrderTimeline';
@@ -316,20 +321,32 @@ const DeliveryJobsPage: React.FC = () => {
       if (!partner) return;
       const rider = await getDeliveryPartner(currentUser.uid);
       setIsOnline(Boolean(rider?.isOnline));
+      if (rider) void resolveAndSetNativeRole(userData?.role);
       const nextJobs = await fetchDeliveryJobs(isAdmin ? undefined : currentUser.uid);
       setJobs(nextJobs);
 
       const focusedId = readFocusOrderId(params.id);
+      let nextFocusJob = null as typeof focusJob;
+      let nextFocusOrder = null as typeof focusOrder;
       if (focusedId) {
         const [job, order] = await Promise.all([
           fetchDeliveryJobByOrderId(focusedId).catch(() => null),
           fetchOrderById(focusedId).catch(() => null),
         ]);
+        nextFocusJob = job;
+        nextFocusOrder = order;
         setFocusJob(job);
         setFocusOrder(order);
       } else {
         setFocusJob(null);
         setFocusOrder(null);
+      }
+
+      const partnerIds = [currentUser.uid, rider?.id, rider?.authUserId].filter(Boolean) as string[];
+      if (nextFocusJob && (nextFocusJob.status === 'assigned' || nextFocusJob.status === 'picked_up')) {
+        syncNativePartnerJob(nextFocusJob, nextFocusOrder);
+      } else {
+        void syncNativePartnerTracking(nextJobs, partnerIds);
       }
     } catch (error) {
       console.error(error);
