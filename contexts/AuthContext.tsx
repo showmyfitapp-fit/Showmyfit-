@@ -26,7 +26,7 @@ import { restoreSession } from '@/lib/auth/session-client';
 import {
   clearNativeTracking,
   isNativeApp,
-  resolveAndSetNativeRole,
+  setNativeCustomerRole,
 } from '@/lib/native/live-tracking';
 
 interface AuthContextType {
@@ -86,12 +86,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const profile = await getUserData(authUser.id, authUser.email || undefined);
       setUserData(profile);
       setCurrentUser(toAppUser(authUser, profile));
-      if (isNativeApp()) void resolveAndSetNativeRole(profile?.role);
+      if (isNativeApp()) setNativeCustomerRole();
     } catch (error) {
       console.error('Failed to load Supabase profile:', error);
       setUserData(null);
       setCurrentUser(toAppUser(authUser));
-      if (isNativeApp()) void resolveAndSetNativeRole('user');
+      if (isNativeApp()) setNativeCustomerRole();
     } finally {
       setLoading(false);
     }

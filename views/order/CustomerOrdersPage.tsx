@@ -24,7 +24,7 @@ import { subscribeTable } from '@/lib/realtime/subscribe';
 import ReturnChatbot from '@/components/orders/ReturnChatbot';
 import OrderTimeline from '@/components/orders/OrderTimeline';
 import { apiRequest } from '@/lib/api/browser';
-import { syncNativeCustomerTracking } from '@/lib/native/live-tracking';
+import { syncCustomerOrdersTracking } from '@/lib/native/live-tracking';
 
 const statusColor = (status: string) => {
   switch (status) {
@@ -58,7 +58,7 @@ const CustomerOrdersPage: React.FC = () => {
       fetchCustomerOrders(currentUser.uid)
         .then((next) => {
           setOrders(next);
-          syncNativeCustomerTracking(next);
+          syncCustomerOrdersTracking(next);
         })
         .catch(console.error)
         .finally(() => setLoading(false));

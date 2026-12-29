@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { CheckCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchCustomerOrders } from '@/lib/orders';
-import { isNativeApp, syncNativeCustomerTracking } from '@/lib/native/live-tracking';
+import { isNativeApp, syncCustomerOrdersTracking } from '@/lib/native/live-tracking';
 
 const OrderConfirmationPage: React.FC = () => {
   const params = useSearchParams();
@@ -17,7 +17,7 @@ const OrderConfirmationPage: React.FC = () => {
   useEffect(() => {
     if (!currentUser?.uid || !isNativeApp()) return;
     fetchCustomerOrders(currentUser.uid)
-      .then(syncNativeCustomerTracking)
+      .then(syncCustomerOrdersTracking)
       .catch(() => undefined);
   }, [currentUser?.uid]);
 

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { fetchOrderById, type OrderRecord } from '@/lib/orders';
 import { sellerPayout } from '@/lib/ops/rules';
-import { syncNativeOrderTracking } from '@/lib/native/live-tracking';
+import { syncCustomerOrderTracking } from '@/lib/native/live-tracking';
 
 export default function OrderReceiptPage() {
   const params = useParams<{ id: string }>();
@@ -15,7 +15,7 @@ export default function OrderReceiptPage() {
       fetchOrderById(params.id)
         .then((next) => {
           setOrder(next);
-          if (next) syncNativeOrderTracking(next, 'user');
+          if (next) syncCustomerOrderTracking(next);
         })
         .catch(console.error);
     }
